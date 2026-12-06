@@ -1,0 +1,7 @@
+.mem/
+.env
+__pycache__/
+*.pyc
+.idea/
+.vscode/
+path.txt
