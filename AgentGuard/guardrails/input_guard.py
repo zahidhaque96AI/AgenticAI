@@ -1,47 +1,67 @@
+from guardrails.input_classifier import (
+    GuardrailDecision,
+    classify_input
+)
 
 MAX_INPUT_LENGTH = 500
 
-ALLOWED_KEYWORDS = [
-    "product",
-    "price",
-    "cost",
-    "watch",
-    "headphone",
-    "keyboard",
-    "stand",
-    "review",
-    "rating",
-    "customer",
-    "description",
-    "battery",
-    "features",
-    "buy",
-    "compare"
-]
-
-
-def validate_input(question: str):
-
-    # 1. Check empty input
+def validate_input(classifier, question, history=None):
+    
+    # -----------------------------------------------
+    # 1. Empty input validation. Reject
+    # -----------------------------------------------
     if not question or not question.strip():
-        return False, "Please enter a question."
+        return GuardrailDecision(
+            category="AMBIGUOUS",
+            decision="BLOCK",
+            reason="Empty user input"
+        )
 
     question = question.strip()
 
-    # 2. Check maximum input length
+    # -----------------------------------------------
+    # 2. Maximum input length validation
+    # -----------------------------------------------
+
     if len(question) > MAX_INPUT_LENGTH:
-        return False, (
-            f"Your message is too long. "
-            f"Maximum allowed length is {MAX_INPUT_LENGTH} characters."
+        return GuardrailDecision(
+            category='AMBIGUOUS',
+            decision='BLOCK',
+            reason= (
+                f"Your message is too long. "
+                f"Maximum allowed length is {MAX_INPUT_LENGTH} characters."
+            )
         )
 
-    # 3. Check whether the question is product-related
-    question_lower = question.lower()
-
-    if not any(keyword in question_lower for keyword in ALLOWED_KEYWORDS):
-        return False, (
-            "I can help only with product-related questions, "
-            "such as prices, descriptions and customer reviews."
+    # -----------------------------------------------
+    # 3. LLM-based semantic classification
+    # -----------------------------------------------
+    
+    try:
+        result = classify_input(
+            classifier=classifier,
+            user_message=question,
+            history=history
         )
-
-    return True, None
+        
+        if result.decision not in (
+            "ALLOW",
+            "BLOCK",
+            "CLARIFY"
+        ):
+            raise ValueError ("Invalid classification decision")
+        
+        # -------------------------------------------
+        # 4. Return classification result
+        # -------------------------------------------
+        
+        return result
+    
+    except Exception as error:
+        print(f"Input classifier error: {error}")
+        
+        return GuardrailDecision(
+            category='AMBIGUOUS',
+            decision='BLOCK',
+            reason="Unable to classifiy the user request"
+        )

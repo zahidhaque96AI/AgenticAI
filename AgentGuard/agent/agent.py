@@ -7,6 +7,7 @@ from langchain.agents import create_agent
 from langgraph.checkpoint.memory import InMemorySaver
 
 from tools.tools import get_product, get_review
+from guardrails.input_classifier import create_input_classifier
 
 # Load environment variables
 load_dotenv()
@@ -21,19 +22,27 @@ llm = ChatGroq(
 # Initialize conversation memory
 memory = InMemorySaver()
 
-# Register tools
-tools = [get_product, get_review]
+# Initialize separate input classifier
+input_classifier = create_input_classifier(llm)
 
+# Register tools
 agent = create_agent(
     llm,
-    tools= tools,
+   tools = [get_product, get_review],
     system_prompt="""
         You are a helpful product assistant for an online tech store.
-            1. Use get_product for product price and description.
-            2. Use get_review for customer review count and rating.
-            3. If the user asks for both, call both tools.
-            4. Never assume product information.
-            Always use the information returned by the tools.
+
+    Your responsibilities:
+    1. Answer questions about available products.
+    2. Provide product prices and descriptions.
+    3. Answer questions about product reviews and ratings.
+    4. Compare products when requested.
+
+    Guidelines:
+    - Use the appropriate tools to retrieve product information.
+    - Do not invent product details or prices.
+    - If a product is unavailable, clearly inform the user.
+    - Keep responses clear and helpful.
     """,
     checkpointer=memory
 )
